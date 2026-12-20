@@ -348,7 +348,9 @@ describe("configResolved", () => {
       };
       await hooksOf(plugin).configResolved.call(context, config);
 
-      expect(hooksOf(plugin).buildStart.call(context, {})).rejects.toThrow(/No .fsproj was found/);
+      await expect(hooksOf(plugin).buildStart.call(context, {})).rejects.toThrow(
+        /No .fsproj was found/,
+      );
       expect(daemon.projectChangedCalls).toHaveLength(0);
     } finally {
       rmSync(emptyRoot, { recursive: true, force: true });
@@ -450,18 +452,18 @@ describe("buildStart", () => {
     expect((await request)?.code).toBe("export const x = 1;");
   });
 
-  test("fails the build when the daemon is unavailable", () => {
+  test("fails the build when the daemon is unavailable", async () => {
     const h: Harness = harness();
     h.daemon.failWith(new Error("Could not spawn `dotnet`"));
-    expect(h.start(buildConfig())).rejects.toThrow(/Could not spawn/);
+    await expect(h.start(buildConfig())).rejects.toThrow(/Could not spawn/);
   });
 
-  test("fails the build on an F# error diagnostic", () => {
+  test("fails the build on an F# error diagnostic", async () => {
     const h: Harness = harness(
       {},
       { sourceFiles: [mathFs], projectDiagnostics: [errorAt(mathFs)] },
     );
-    expect(h.start(buildConfig())).rejects.toThrow(/FS0001/);
+    await expect(h.start(buildConfig())).rejects.toThrow(/FS0001/);
   });
 
   test("serves in dev despite an F# error, so the overlay can show it", async () => {
@@ -473,14 +475,14 @@ describe("buildStart", () => {
     expect(h.daemon.projectChangedCalls).toHaveLength(1);
   });
 
-  test("fails the build on an error Fable reported while translating", () => {
+  test("fails the build on an error Fable reported while translating", async () => {
     // The file type-checks, so `projectChanged` says nothing about it; without the compile's own
     // logs the build would exit 0 having emitted a module that does nothing.
     const h: Harness = harness(
       {},
       { sourceFiles: [mathFs], initialCompileDiagnostics: [fableErrorAt(mathFs)] },
     );
-    expect(h.start(buildConfig())).rejects.toThrow(/is not supported by Fable/);
+    await expect(h.start(buildConfig())).rejects.toThrow(/is not supported by Fable/);
   });
 
   test("names a Fable error by its tag, having no error number to print", async () => {
@@ -696,7 +698,7 @@ describe("fable_modules diagnostics", () => {
       { fableModulesDiagnostics: true },
       { sourceFiles: [mathFs], projectDiagnostics: [errorAt(packageFs)] },
     );
-    expect(loud.start(buildConfig())).rejects.toThrow(/FS0001/);
+    await expect(loud.start(buildConfig())).rejects.toThrow(/FS0001/);
   });
 });
 
@@ -902,7 +904,7 @@ describe("load", () => {
     // the page breaks either way. A warning only made it break less legibly.
     const h: Harness = harness({}, { sourceFiles: [] });
     await h.start();
-    expect(h.load(`${sampleProject}/Unknown.fs`)).rejects.toThrow(
+    await expect(h.load(`${sampleProject}/Unknown.fs`)).rejects.toThrow(
       "Unknown.fs is not part of App.fsproj, so Fable did not compile it.",
     );
   });
@@ -910,7 +912,7 @@ describe("load", () => {
   test("errors rather than handing raw F# to the JS parser during a build", async () => {
     const h: Harness = harness({}, { sourceFiles: [] });
     await h.start(buildConfig());
-    expect(h.load(`${sampleProject}/Unknown.fs`)).rejects.toThrow(
+    await expect(h.load(`${sampleProject}/Unknown.fs`)).rejects.toThrow(
       "Unknown.fs is not part of App.fsproj, so Fable did not compile it.",
     );
   });
