@@ -40,8 +40,7 @@
     "build": "tsc",
     "build:daemon": "dotnet publish Fable.Daemon/Fable.Daemon.fsproj --nologo -c Release -p:UseAppHost=false -o ./bin",
     "test": "bun test",
-    "lint": "oxlint --deny-warnings && bun run lint:types",
-    "lint:types": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.docs.json",
+    "typecheck": "bun check && bun check -p tests && bun check -p tsconfig.docs.json",
     "prepack": "bun run build:daemon && bun run build"
   },
   "dependencies": {

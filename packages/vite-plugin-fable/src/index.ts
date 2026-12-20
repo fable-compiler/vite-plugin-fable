@@ -144,7 +144,7 @@ export function createFablePlugin(
     return fsprojFiles.length > 0 ? fsprojFiles[0] : null;
   }
 
-  async function getFableLibrary(): Promise<string> {
+  function getFableLibrary(): string {
     // Resolve through the module system so hoisted, isolated and pnpm-style layouts all work.
     const packageJson: string = fileURLToPath(
       import.meta.resolve("@fable-org/fable-library-js/package.json"),
@@ -232,7 +232,7 @@ export function createFablePlugin(
   async function compileProject(addWatchFile: (id: string) => void): Promise<void> {
     const started: number = performance.now();
     logDebug("compileProject", `full compile of ${short(requireFsproj())}`);
-    const fableLibrary: string = await getFableLibrary();
+    const fableLibrary: string = getFableLibrary();
     logDebug("compileProject", `fable-library at ${short(fableLibrary)}`);
     const projectResponse: ProjectFileData = await getProjectFile(fableLibrary);
     logDebug("compileProject", `type-checked in ${since(started)}`);
@@ -292,7 +292,9 @@ export function createFablePlugin(
         return;
       }
       projectFailure = e instanceof Error ? e : new Error(String(e));
-      logError(`could not compile ${Array.from(projectFiles).map(short).join(", ")}:\n${e}`);
+      logError(
+        `could not compile ${Array.from(projectFiles).map(short).join(", ")}:\n${String(e)}`,
+      );
       // A dev server keeps running so the next edit can fix it; a build must not exit 0.
       if (isBuild) throw e;
     }
@@ -329,7 +331,7 @@ export function createFablePlugin(
       if (e instanceof DaemonDisposedError) {
         logDebug("fsharpFileChanged", "abandoned, the daemon was disposed");
       } else {
-        logError(`could not compile ${files.map(short).join(", ")}:\n${e}`);
+        logError(`could not compile ${files.map(short).join(", ")}:\n${String(e)}`);
       }
       return { diagnostics: [], changedFiles: [], projectChanged: false };
     }
@@ -609,7 +611,7 @@ export function createFablePlugin(
   return {
     name: "vite-plugin-fable",
     enforce: "pre",
-    configResolved: async function (resolvedConfig: ResolvedConfig) {
+    configResolved: async function (resolvedConfig: ResolvedConfig): Promise<void> {
       state.logger = resolvedConfig.logger;
       state.isBuild = resolvedConfig.command === "build";
       state.root = normalizePath(resolvedConfig.root);
@@ -639,7 +641,7 @@ export function createFablePlugin(
     // whole first compile: no URL printed, no overlay, nothing to look at. `configureServer` runs
     // earlier (`server/index.ts:1008`) and nothing awaits what is started here, so the server boots
     // straight away and the wait moves to `transform`, where a failure reaches the browser overlay.
-    configureServer(server: ViteDevServer) {
+    configureServer(server: ViteDevServer): void {
       // What `this.addWatchFile` does in dev (`server/pluginContainer.ts:867` → `ensureWatchedFile`):
       // only files outside the root need adding, everything under it is watched already.
       const rootPrefix: string = `${normalizePath(server.config.root).replace(/\/$/, "")}/`;
@@ -656,11 +658,11 @@ export function createFablePlugin(
           await queueProjectChange(requireFsproj());
         } catch (e) {
           projectFailure = e instanceof Error ? e : new Error(String(e));
-          logError(`could not start: ${e}`);
+          logError(`could not start: ${String(e)}`);
         }
       })();
     },
-    buildStart: async function () {
+    buildStart: async function (): Promise<void> {
       // A dev server starts the daemon in `configureServer`; this is the build path, where
       // blocking is right — nothing should be bundled before the F# is compiled.
       if (!state.isBuild) return;
@@ -675,7 +677,7 @@ export function createFablePlugin(
         openDaemon();
         await projectChanged(addWatchFile, new Set([requireFsproj()]));
       } catch (e) {
-        logError(`could not start: ${e}`);
+        logError(`could not start: ${String(e)}`);
         throw e;
       }
     },
@@ -691,7 +693,7 @@ export function createFablePlugin(
           exclude: [assetQueryRegex],
         },
       },
-      async handler(id) {
+      async handler(id): Promise<{ code: string; map: { mappings: "" }; moduleType: "js" }> {
         logDebug("load", short(cleanUrl(id)));
         // The dev server listens before the first compile is done, so a request can arrive while
         // the project is still being cracked. This is the wait that used to sit in `buildStart`.
@@ -731,11 +733,11 @@ export function createFablePlugin(
           code,
           // Not `null`, which would have Vite treat the JavaScript as the contents of the `.fs`
           // file. `{ mappings: "" }` is how Vite's own plugins say a map was lost.
-          map: { mappings: "" as const },
+          map: { mappings: "" },
           // What this is, rather than what the extension suggests. `vite:oxc` says the same
           // (`plugins/oxc.ts:330`), but only for ids `@vitejs/plugin-react` claims, so a project
           // without it would leave rolldown to infer a module type from `.fs`.
-          moduleType: "js" as const,
+          moduleType: "js",
         };
       },
     },
@@ -815,7 +817,7 @@ export function createFablePlugin(
       // module nothing imports. Leaving it undefined lets Vite propagate and full-reload instead.
       return updated.size > 0 ? Array.from(updated) : undefined;
     },
-    buildEnd: () => {
+    buildEnd: (): void => {
       logDebug("buildEnd", "closing daemon");
       process.off("SIGINT", onSigint);
       state.daemon?.dispose();

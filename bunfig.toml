@@ -3,3 +3,148 @@ linker = "isolated"
 
 # Note: `[run] bun = true` only applies to commands started in this directory. Packages that want
 # their scripts on the Bun runtime need their own bunfig.toml, as sample-project does.
+
+[fmt]
+printWidth = 100
+# oxfmt did this by default, `bun fmt` does not.
+sortPackageJson = true
+ignorePatterns = [
+  "**/bin/**",
+  "**/obj/**",
+  "**/artifacts/**",
+  "**/fable_modules/**",
+  "output/**",
+  "docs/content/**",
+  # These are golden files: the exact JSON the daemon serialises, compared byte for byte by the
+  # contract tests on both sides. A formatter rewriting them would break that comparison and hide the
+  # thing they exist to catch.
+  "packages/vite-plugin-fable/tests/fixtures/",
+]
+
+[lint]
+# Adds typescript-eslint's recommended rules that need types. Each file is checked with the nearest
+# tsconfig.json, which is why the tests have their own.
+typeAware = true
+# On by default in Bun, off in oxlint.
+reportUnusedDisableDirectives = "off"
+plugins = ["@nojaf/oxlint-plugin-annotate-non-primitives"]
+ignorePatterns = ["**/dist/**", "**/bin/**", "**/obj/**", "**/artifacts/**", "**/fable_modules/**"]
+
+[lint.rules]
+# oxlint's default rules, which this repo used before `bun lint`. An option is only set where
+# Bun's default is more lenient than oxlint's.
+"constructor-super" = "warn"
+"for-direction" = "warn"
+"getter-return" = "warn"
+"no-async-promise-executor" = "warn"
+"no-caller" = "warn"
+"no-class-assign" = "warn"
+"no-compare-neg-zero" = "warn"
+"no-cond-assign" = "warn"
+"no-const-assign" = "warn"
+"no-constant-binary-expression" = [
+  "warn",
+  { checkRelationalComparisons = true, allowLiteralToggle = false },
+]
+"no-constant-condition" = "warn"
+"no-control-regex" = "warn"
+"no-debugger" = "warn"
+"no-delete-var" = "warn"
+"no-dupe-class-members" = "warn"
+"no-dupe-else-if" = "warn"
+"no-dupe-keys" = "warn"
+"no-duplicate-case" = "warn"
+"no-empty-character-class" = "warn"
+"no-empty-pattern" = ["warn", { allowObjectPatternsAsParameters = false }]
+"no-empty-static-block" = "warn"
+"no-eval" = "warn"
+"no-ex-assign" = "warn"
+"no-extra-boolean-cast" = "warn"
+"no-func-assign" = "warn"
+"no-global-assign" = "warn"
+"no-import-assign" = "warn"
+"no-invalid-regexp" = "warn"
+"no-irregular-whitespace" = ["warn", { skipComments = false }]
+"no-iterator" = "warn"
+"no-loss-of-precision" = ["warn", { ignoreDecimals = false }]
+"no-misleading-character-class" = "warn"
+"no-new-native-nonconstructor" = "warn"
+"no-nonoctal-decimal-escape" = "warn"
+"no-obj-calls" = "warn"
+"no-self-assign" = "warn"
+"no-setter-return" = "warn"
+"no-shadow-restricted-names" = "warn"
+"no-sparse-arrays" = "warn"
+"no-this-before-super" = "warn"
+"no-unassigned-vars" = "warn"
+"no-unreachable" = "warn"
+"no-unsafe-finally" = "warn"
+"no-unsafe-negation" = "warn"
+"no-unsafe-optional-chaining" = "warn"
+"no-unused-expressions" = ["warn", { allowShortCircuit = false, allowTernary = false }]
+"no-unused-labels" = "warn"
+"no-unused-private-class-members" = "warn"
+"no-unused-vars" = [
+  "warn",
+  { argsIgnorePattern = "^_.", caughtErrorsIgnorePattern = "^$", ignoreRestSiblings = false },
+]
+"no-useless-backreference" = "warn"
+"no-useless-catch" = "warn"
+"no-useless-escape" = "warn"
+"no-useless-rename" = "warn"
+"no-with" = "warn"
+"require-yield" = "warn"
+"use-isnan" = "warn"
+"valid-typeof" = "warn"
+"typescript/no-duplicate-enum-values" = "warn"
+"typescript/no-extra-non-null-assertion" = "warn"
+"typescript/no-misused-new" = "warn"
+"typescript/no-non-null-asserted-optional-chain" = "warn"
+"typescript/no-this-alias" = "warn"
+"typescript/no-unnecessary-parameter-property-assignment" = "warn"
+"typescript/no-unsafe-declaration-merging" = "warn"
+"typescript/no-useless-empty-export" = "warn"
+"typescript/no-wrapper-object-types" = "warn"
+"typescript/prefer-as-const" = "warn"
+"typescript/prefer-namespace-keyword" = "warn"
+"typescript/triple-slash-reference" = "warn"
+# On by default in Bun, but not enforced here.
+"no-case-declarations" = "off"
+"no-dupe-args" = "off"
+"no-empty" = "off"
+"no-fallthrough" = "off"
+"no-octal" = "off"
+"no-prototype-builtins" = "off"
+"no-redeclare" = "off"
+"no-regex-spaces" = "off"
+"no-undef" = "off"
+"no-unexpected-multiline" = "off"
+"no-useless-assignment" = "off"
+"no-var" = "off"
+"prefer-const" = "off"
+"prefer-rest-params" = "off"
+"prefer-spread" = "off"
+"preserve-caught-error" = "off"
+"typescript/ban-ts-comment" = "off"
+"typescript/no-array-constructor" = "off"
+"typescript/no-empty-object-type" = "off"
+"typescript/no-explicit-any" = "off"
+"typescript/no-namespace" = "off"
+"typescript/no-unnecessary-type-constraint" = "off"
+"typescript/no-unsafe-function-type" = "off"
+"bun:test/*" = "off"
+"react/*" = "off"
+"react-hooks/*" = "off"
+
+# Not an oxlint default: this repo's own addition.
+"typescript/no-restricted-types" = [
+  "error",
+  { types = { Omit = { message = "Omit is banned. Define a new type explicitly." }, Pick = { message = "Pick is banned. Define a new type explicitly." }, ReturnType = { message = "ReturnType is banned. Use the concrete type directly." } } },
+]
+
+[[lint.overrides]]
+files = ["**/*.ts"]
+
+[lint.overrides.rules]
+"nojaf/annotate-non-primitives" = "error"
+"typescript/explicit-function-return-type" = "error"

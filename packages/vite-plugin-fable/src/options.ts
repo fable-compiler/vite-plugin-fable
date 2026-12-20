@@ -1,4 +1,4 @@
-import type { FableConfiguration, PluginOptions, ResolvedPluginOptions } from "./types.js";
+import type { PluginOptions, ResolvedPluginOptions } from "./types.js";
 
 const defaults: ResolvedPluginOptions = {
   jsx: null,
@@ -40,19 +40,15 @@ function distance(a: string, b: string): number {
   const rows: number[][] = Array.from({ length: a.length + 1 }, (): number[] =>
     new Array<number>(b.length + 1).fill(0),
   );
-  for (let i = 0; i <= a.length; i++) rows[i]![0] = i;
-  for (let j = 0; j <= b.length; j++) rows[0]![j] = j;
+  for (let i = 0; i <= a.length; i++) rows[i][0] = i;
+  for (let j = 0; j <= b.length; j++) rows[0][j] = j;
   for (let i = 1; i <= a.length; i++) {
     for (let j = 1; j <= b.length; j++) {
       const cost: number = a[i - 1] === b[j - 1] ? 0 : 1;
-      rows[i]![j] = Math.min(
-        rows[i - 1]![j]! + 1,
-        rows[i]![j - 1]! + 1,
-        rows[i - 1]![j - 1]! + cost,
-      );
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
     }
   }
-  return rows[a.length]![b.length]!;
+  return rows[a.length][b.length];
 }
 
 function suggest(key: string): string {
@@ -107,7 +103,7 @@ export function resolveOptions(userConfig: PluginOptions | undefined): ResolvedP
       `"jsx" cannot be "preserve": Vite cannot import a .fs module with JSX left in it. Use "automatic" or "transform".`,
     );
   }
-  if (jsx !== undefined && jsx !== null && !jsxValues.includes(jsx as string)) {
+  if (jsx !== undefined && jsx !== null && !jsxValues.includes(jsx)) {
     fail(`"jsx" must be one of ${jsxValues.join(", ")} or null, got ${JSON.stringify(jsx)}.`);
   }
   if (noReflection !== undefined && typeof noReflection !== "boolean") {
@@ -147,6 +143,6 @@ export function resolveOptions(userConfig: PluginOptions | undefined): ResolvedP
     ...(fableModulesDiagnostics === undefined ? {} : { fableModulesDiagnostics }),
     ...(serverGC === undefined ? {} : { serverGC }),
     ...(exclude === undefined ? {} : { exclude }),
-    ...(configuration === undefined ? {} : { configuration: configuration as FableConfiguration }),
+    ...(configuration === undefined ? {} : { configuration }),
   };
 }
