@@ -8,7 +8,7 @@
     ],
     "catalog": {
       "@fable-org/fable-library-js": "2.9.0",
-      "vite": "^8.3.4",
+      "vite": "^8.4.4",
       "vite-plugin-inspect": "^12.1.0"
     }
   },
@@ -32,9 +32,9 @@
   },
   "devDependencies": {
     "@nojaf/oxlint-plugin-annotate-non-primitives": "^0.1.1",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.5.0",
     "copy-to-clipboard": "^4.0.2",
-    "keep-a-changelog": "^3.2.0",
+    "keep-a-changelog": "^3.3.0",
     "lit": "^3.3.3"
   }
 }
