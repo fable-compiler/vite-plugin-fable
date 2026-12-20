@@ -49,7 +49,7 @@ await $`bun pm pack --destination ${packDirectory}`.cwd(packageDir);
 // the same stdout, so reading it back is not worth the parsing.
 const tarballPath: string = path.join(packDirectory, `${packageName}-${version}.tgz`);
 
-const published: string[] = await $`bun info ${packageName} versions --json`.json();
+const published = (await $`bun info ${packageName} versions --json`.json()) as string[];
 
 if (published.includes(version)) {
   console.log(`${packageName}@${version} is already on npm, skipping the publish.`);

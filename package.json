@@ -18,11 +18,10 @@
     "build": "bun run build:daemon && bun run build:plugin",
     "build:daemon": "bun run --cwd packages/vite-plugin-fable build:daemon",
     "build:plugin": "bun run --cwd packages/vite-plugin-fable build",
-    "ci": "bun run --no-exit-on-error --parallel lint fmt test",
-    "fmt": "oxfmt && dotnet fantomas .",
-    "fmt:check": "oxfmt --check && dotnet fantomas check .",
-    "lint": "oxlint --deny-warnings && bun run lint:types",
-    "lint:types": "tsc --noEmit -p tsconfig.scripts.json && bun run --cwd packages/vite-plugin-fable lint:types",
+    "ci": "bun lint --max-warnings=0 && bun run --no-exit-on-error --parallel fmt:check typecheck test",
+    "fmt": "bun fmt && dotnet fantomas .",
+    "fmt:check": "bun fmt --no-script --check && dotnet fantomas check .",
+    "typecheck": "bun check -p tsconfig.scripts.json && bun run --cwd packages/vite-plugin-fable typecheck",
     "test": "bun run test:plugin && bun run test:daemon",
     "test:plugin": "bun run --cwd packages/vite-plugin-fable test",
     "test:daemon": "dotnet test",
@@ -36,9 +35,6 @@
     "@types/bun": "^1.4.3",
     "copy-to-clipboard": "^4.0.2",
     "keep-a-changelog": "^3.2.0",
-    "lit": "^3.3.3",
-    "oxfmt": "0.74.0",
-    "oxlint": "^1.89.0",
-    "typescript": "7.0.2"
+    "lit": "^3.3.3"
   }
 }

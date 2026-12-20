@@ -37,7 +37,10 @@ jobs:
         run: bun run fmt:check
 
       - name: Lint
-        run: bun run lint
+        run: bun lint --max-warnings=0
+
+      - name: Type check
+        run: bun run typecheck
 
       - name: Test plugin
         run: bun run test:plugin

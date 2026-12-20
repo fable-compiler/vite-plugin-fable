@@ -9,7 +9,7 @@ import { type ChangelogRelease, latestRelease, packageName } from "./changelog";
 // whatever the tags say.
 
 const { version }: ChangelogRelease = await latestRelease();
-const published: string[] = await $`bun info ${packageName} versions --json`.json();
+const published = (await $`bun info ${packageName} versions --json`.json()) as string[];
 
 if (published.includes(version)) {
   console.log(`No release needed. ${packageName}@${version} is already on npm.`);

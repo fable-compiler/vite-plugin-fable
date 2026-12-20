@@ -109,9 +109,24 @@ export interface PluginOptions {
   configuration?: FableConfiguration;
 }
 
-/** {@link PluginOptions} once the defaults have been applied, so nothing is optional. */
-export type ResolvedPluginOptions = Required<Omit<PluginOptions, "fsproj" | "configuration">> &
-  Pick<PluginOptions, "fsproj" | "configuration">;
+/**
+ * {@link PluginOptions} once the defaults have been applied. `fsproj` and `configuration` depend on
+ * the Vite config, so the plugin works those out later and they stay optional.
+ *
+ * Written out rather than extending {@link PluginOptions}, so that reading a new option that was not
+ * added here fails to compile instead of giving `undefined`.
+ */
+export interface ResolvedPluginOptions {
+  fsproj?: string;
+  configuration?: FableConfiguration;
+  jsx: "transform" | "automatic" | null;
+  noReflection: boolean;
+  temporal: boolean;
+  exclude: string[];
+  debug: boolean;
+  fableModulesDiagnostics: boolean;
+  serverGC: boolean;
+}
 
 /** Everything the plugin instance carries between hook invocations. */
 export interface PluginState {

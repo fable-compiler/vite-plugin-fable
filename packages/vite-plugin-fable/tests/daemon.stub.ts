@@ -146,10 +146,11 @@ export function createStubDaemon(options: StubDaemonOptions = {}): StubDaemon {
     async initialCompile(): Promise<CompileResult> {
       guard();
       initialCompileCalls += 1;
-      return {
+      // `async` so that `guard()` rejects rather than throws; the promise satisfies `require-await`.
+      return Promise.resolve({
         compiledFiles: compiled,
         diagnostics: options.initialCompileDiagnostics ?? [],
-      };
+      });
     },
 
     async compile(files: string[]): Promise<CompileResult> {

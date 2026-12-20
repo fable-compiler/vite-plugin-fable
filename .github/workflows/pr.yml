@@ -3,7 +3,8 @@ name: PR
 on: [pull_request]
 
 jobs:
-  # Formatting, linting and the docs build say the same thing on every OS, so they run once.
+  # Formatting, linting, type checking and the docs build say the same thing on every OS, so they
+  # run once.
   # `fmt:check` in particular has nothing to gain from a second opinion and something to lose to
   # line endings.
   checks:
@@ -33,7 +34,10 @@ jobs:
         run: bun run fmt:check
 
       - name: Lint
-        run: bun run lint
+        run: bun lint --max-warnings=0
+
+      - name: Type check
+        run: bun run typecheck
 
       - name: Build docs
         run: dotnet fsdocs build --noapidocs --projects "$(pwd)/packages/vite-plugin-fable/Fable.Daemon/Fable.Daemon.fsproj"

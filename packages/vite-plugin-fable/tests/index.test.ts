@@ -67,7 +67,41 @@ interface EnvironmentStub {
   sent: unknown[];
 }
 
+/** The slice of `HotUpdateOptions` the tests hand to `hotUpdate`. */
+interface HotUpdateStub {
+  type: "create" | "update" | "delete";
+  file: string;
+  timestamp: number;
+  modules: HotModule[];
+  read(): Promise<string>;
+  server: { environments: { client: EnvironmentStub } };
+}
+
 type LoadOutput = { code: string; map: { mappings: "" }; moduleType: "js" } | undefined;
+
+/**
+ * The plugin's hooks as they are written, taking the stubs above. Vite types each hook as a function
+ * or an object around one, with its full context as `this`, and neither fits a direct call.
+ */
+interface PluginHooks {
+  configResolved(this: unknown, config: ResolvedConfig): Promise<void>;
+  configureServer(this: unknown, server: ServerStub): void;
+  buildStart(this: PluginContextStub, options: object): Promise<void>;
+  buildEnd(this: unknown): void;
+  load: {
+    filter: { id: { include: RegExp[]; exclude: RegExp[] } };
+    handler(this: PluginContextStub, id: string): Promise<LoadOutput>;
+  };
+  watchChange(this: unknown, id: string, change: { event: "update" }): Promise<void>;
+  hotUpdate(
+    this: { environment: EnvironmentStub & { name: string } },
+    options: HotUpdateStub,
+  ): Promise<HotModule[] | void>;
+}
+
+function hooksOf(plugin: Plugin): PluginHooks {
+  return plugin as unknown as PluginHooks;
+}
 
 interface Harness {
   plugin: Plugin;
@@ -169,40 +203,40 @@ function harness(pluginOptions: PluginOptions = {}, stub: StubDaemonOptions = {}
       options: { timestamp?: number; environment?: string } = {},
     ): Promise<HotModule[] | void> {
       const modules: HotModule[] = graph.has(file) ? [graph.get(file)!] : [];
-      return (plugin.hotUpdate as any).call(
+      return hooksOf(plugin).hotUpdate.call(
         { environment: { ...environment, name: options.environment ?? "client" } },
         {
           type,
           file,
           timestamp: options.timestamp ?? Date.now(),
           modules,
-          read: async (): Promise<string> => "",
+          read: (): Promise<string> => Promise.resolve(""),
           server: { environments: { client: environment } },
         },
       );
     },
-    async boot(config = resolvedConfig()) {
-      await (plugin.configResolved as any).call(context, config);
+    async boot(config = resolvedConfig()): Promise<void> {
+      await hooksOf(plugin).configResolved.call(context, config);
       // Vite calls `configureServer` (server/index.ts:1008) before `buildStart` (:1104), and only
       // for a dev server.
       if (config.command !== "build") {
-        (plugin.configureServer as any).call(context, server);
+        hooksOf(plugin).configureServer.call(context, server);
       }
-      await (plugin.buildStart as any).call(context, {});
+      await hooksOf(plugin).buildStart.call(context, {});
     },
-    async start(config = resolvedConfig()) {
+    async start(config = resolvedConfig()): Promise<void> {
       await this.boot(config);
       // A build has already compiled by the time `buildStart` returns; a dev server has not.
       if (config.command !== "build") await afterCoalescing();
     },
     async load(id: string): Promise<LoadOutput> {
-      return (plugin.load as any).handler.call(context, id);
+      return hooksOf(plugin).load.handler.call(context, id);
     },
     async watchChange(id: string): Promise<void> {
-      return (plugin.watchChange as any).call(context, id, { event: "update" });
+      return hooksOf(plugin).watchChange.call(context, id, { event: "update" });
     },
     loadFilterMatches(id: string): boolean {
-      const filter: { include: RegExp[]; exclude: RegExp[] } = (plugin.load as any).filter.id;
+      const filter: { include: RegExp[]; exclude: RegExp[] } = hooksOf(plugin).load.filter.id;
       return (
         filter.include.some((pattern: RegExp): boolean => pattern.test(id)) &&
         !filter.exclude.some((pattern: RegExp): boolean => pattern.test(id))
@@ -213,7 +247,7 @@ function harness(pluginOptions: PluginOptions = {}, stub: StubDaemonOptions = {}
 
 /** A config for `vite build`, where failures should be fatal. */
 function buildConfig(): ResolvedConfig {
-  return resolvedConfig({ env: { MODE: "production" } as any, command: "build" as const });
+  return resolvedConfig({ env: { MODE: "production" }, command: "build" as const });
 }
 
 /** An error-severity diagnostic pointing at `file`. */
@@ -253,7 +287,7 @@ function recordingConfig(lines: string[], overrides: Partial<ResolvedConfig> = {
   return resolvedConfig({
     logger: { ...silentLogger, info: record, warn: record, error: record },
     ...overrides,
-  } as unknown as Partial<ResolvedConfig>);
+  });
 }
 
 async function linesFrom(pluginOptions: PluginOptions, stub: StubDaemonOptions): Promise<string[]> {
@@ -285,12 +319,12 @@ describe("configResolved", () => {
         throw new Error(message);
       },
     };
-    await (plugin.configResolved as any).call(context, resolvedConfig());
-    (plugin.configureServer as any).call(context, {
+    await hooksOf(plugin).configResolved.call(context, resolvedConfig());
+    hooksOf(plugin).configureServer.call(context, {
       config: { root: sampleProject },
       watcher: { add: (): void => {} },
     });
-    await (plugin.buildStart as any).call(context, {});
+    await hooksOf(plugin).buildStart.call(context, {});
     await afterCoalescing();
     expect(daemon.projectChangedCalls[0].project).toBe(appFsproj);
   });
@@ -311,10 +345,10 @@ describe("configResolved", () => {
       const config: ResolvedConfig = {
         ...buildConfig(),
         root: emptyRoot,
-      } as unknown as ResolvedConfig;
-      await (plugin.configResolved as any).call(context, config);
+      };
+      await hooksOf(plugin).configResolved.call(context, config);
 
-      expect((plugin.buildStart as any).call(context, {})).rejects.toThrow(/No .fsproj was found/);
+      expect(hooksOf(plugin).buildStart.call(context, {})).rejects.toThrow(/No .fsproj was found/);
       expect(daemon.projectChangedCalls).toHaveLength(0);
     } finally {
       rmSync(emptyRoot, { recursive: true, force: true });
@@ -323,9 +357,7 @@ describe("configResolved", () => {
 
   test("compiles Release for a production build and Debug otherwise", async () => {
     const release: Harness = harness();
-    await release.start(
-      resolvedConfig({ env: { MODE: "production" } as any, command: "build" as const }),
-    );
+    await release.start(resolvedConfig({ env: { MODE: "production" }, command: "build" as const }));
     expect(release.daemon.projectChangedCalls[0].configuration).toBe("Release");
 
     const debug: Harness = harness();
@@ -336,7 +368,7 @@ describe("configResolved", () => {
   test("compiles Release for any build, not just --mode production", async () => {
     const h: Harness = harness();
     // A custom mode is still a production build; the F# should not be compiled Debug.
-    await h.start(resolvedConfig({ env: { MODE: "staging" } as any, command: "build" as const }));
+    await h.start(resolvedConfig({ env: { MODE: "staging" }, command: "build" as const }));
     expect(h.daemon.projectChangedCalls[0].configuration).toBe("Release");
   });
 
@@ -418,13 +450,13 @@ describe("buildStart", () => {
     expect((await request)?.code).toBe("export const x = 1;");
   });
 
-  test("fails the build when the daemon is unavailable", async () => {
+  test("fails the build when the daemon is unavailable", () => {
     const h: Harness = harness();
     h.daemon.failWith(new Error("Could not spawn `dotnet`"));
     expect(h.start(buildConfig())).rejects.toThrow(/Could not spawn/);
   });
 
-  test("fails the build on an F# error diagnostic", async () => {
+  test("fails the build on an F# error diagnostic", () => {
     const h: Harness = harness(
       {},
       { sourceFiles: [mathFs], projectDiagnostics: [errorAt(mathFs)] },
@@ -441,7 +473,7 @@ describe("buildStart", () => {
     expect(h.daemon.projectChangedCalls).toHaveLength(1);
   });
 
-  test("fails the build on an error Fable reported while translating", async () => {
+  test("fails the build on an error Fable reported while translating", () => {
     // The file type-checks, so `projectChanged` says nothing about it; without the compile's own
     // logs the build would exit 0 having emitted a module that does nothing.
     const h: Harness = harness(
@@ -735,7 +767,7 @@ describe("fast refresh", () => {
     const warnings: string[] = [];
     const h: Harness = harness(pluginOptions);
     const resolved: ResolvedConfig = configWithOxc(oxc, warnings);
-    await (h.plugin.configResolved as any).call({}, { ...resolved, ...config });
+    await hooksOf(h.plugin).configResolved.call({}, { ...resolved, ...config });
     return warnings;
   }
 
@@ -946,8 +978,7 @@ describe("hot updates", () => {
 
     const result: HotModule[] | void = await h.hotUpdate(mathFs);
 
-    expect((h.sent[0] as any).type).toBe("error");
-    expect((h.sent[0] as any).err.message).toBe(errorAt(mathFs).message);
+    expect(h.sent[0]).toMatchObject({ type: "error", err: { message: errorAt(mathFs).message } });
     expect(result).toEqual([]);
   });
 
@@ -1095,7 +1126,7 @@ describe("buildEnd", () => {
   test("disposes the daemon", async () => {
     const h: Harness = harness();
     await h.start();
-    (h.plugin.buildEnd as any).call({});
+    hooksOf(h.plugin).buildEnd.call({});
     expect(h.daemon.disposeCalls).toBe(1);
   });
 });
@@ -1130,21 +1161,21 @@ describe("a dev server closed before a build in the same process", () => {
 
     // The dev server boots and its crack is still running...
     devDaemon.blockNextProjectChange();
-    await (plugin.configResolved as any).call(context, resolvedConfig());
-    (plugin.configureServer as any).call(context, {
+    await hooksOf(plugin).configResolved.call(context, resolvedConfig());
+    hooksOf(plugin).configureServer.call(context, {
       config: { root: sampleProject },
       watcher: { add: (): void => {} },
     });
-    await (plugin.buildStart as any).call(context, {});
+    await hooksOf(plugin).buildStart.call(context, {});
     await afterCoalescing();
     // ...when the host closes it.
-    (plugin.buildEnd as any).call({});
+    hooksOf(plugin).buildEnd.call({});
     expect(devDaemon.disposeCalls).toBe(1);
 
     // The build that follows must not await the dev server's fate; it compiles for itself.
-    await (plugin.configResolved as any).call(context, buildConfig());
-    await (plugin.buildStart as any).call(context, {});
-    const result: LoadOutput = await (plugin.load as any).handler.call(context, mathFs);
+    await hooksOf(plugin).configResolved.call(context, buildConfig());
+    await hooksOf(plugin).buildStart.call(context, {});
+    const result: LoadOutput = await hooksOf(plugin).load.handler.call(context, mathFs);
     expect(result?.code).toBe("export const fromBuild = 1;");
     expect(buildDaemon.initialCompileCalls).toBe(1);
   });
@@ -1159,7 +1190,7 @@ describe("a dev server closed before a build in the same process", () => {
     await h.boot(recordingConfig(lines));
     await afterCoalescing();
 
-    (h.plugin.buildEnd as any).call({});
+    hooksOf(h.plugin).buildEnd.call({});
     await afterCoalescing();
 
     // The abandoned compile settled quietly; a red "could not compile" over a normal shutdown
